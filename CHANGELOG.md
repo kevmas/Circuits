@@ -1,6 +1,12 @@
 # Circuits — Changelog
 
-## 2026-12-31 — Milestone 1 build, unverified in-browser (draft published)
+## 2026-12-31 — Documentation pass (no code changes)
+
+- PROJECT.md now states the real file layout, the implemented vs. unimplemented scope of the Milestone 1 draft, and an explicit verification status; added the environment-limitations section (headless Edge cannot write files in the sandbox, no Node/npm/curl so no automation harness is installable, writes outside the project folder are denied) and the GitHub Pages publishing procedure.
+- Added ARCHITECTURE.md (layer boundaries, coordinate/serialisation conventions, deliberate absences), ROADMAP.md (M1 gate through M4 with deferred owner decisions), SESSION_HANDOFF.md.
+- Recorded that nothing was published and the game was never run; no game files were modified.
+
+## 2026-12-31 — Milestone 1 build, unverified in-browser (draft committed)
 
 - Playable core loop exists: tray with wire/battery/bulb/switch chips and count
   badges, drag-to-place parts, node-to-node wiring, pull-a-wire-end-off-to-return,

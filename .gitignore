@@ -1,0 +1,6 @@
+# Scratch artefacts from inspection sessions — never committed
+shot.png
+circ_shot*.png
+crop_*.png
+err.txt
+node_modules/
