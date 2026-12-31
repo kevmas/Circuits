@@ -30,6 +30,16 @@ Parts interact via a tiny circuit model: parts placed on nodes form edges; a sol
 
 Split work into specialties only where useful; for this project the natural seams are (a) circuit logic + rendering, (b) level data + progression, (c) sound + feel.
 
+## Current status (2026-12-31)
+
+**Build:** Milestone 1 draft in this folder (`index.html` + `game.js` + `sw.js`). Published to GitHub Pages at the repo's main branch; playtest via the Pages URL on a phone browser.
+
+**Launch/test:** Open the Pages URL (or `index.html` locally as a file — save/load may not persist under file://). Play loop: drag battery and bulb from the tray onto the board, drag wire chip from terminal dot to terminal dot until both ends connected; bulb lights with green glow + chime. Tap a switch to flip it open/closed. Drag a wire's endpoint off its dot to remove the wire. Restart button (top-right) clears the board.
+
+**Unverified — needs manual playtest:**
+- The game has never been run in a browser; headless attempts all failed for environment reasons. All of the above is from code review only.
+- Unlikely-but-untested areas: touch gesture feel on real phones, chip/badge sizing on narrow screens, drag-to-wire snapping radius (46px), save/load round-trip, switch tap-vs-drag threshold.
+
 ## Important choices, plainly
 
 - Static web app over a native app: instant play from any device, no install friction, easiest iteration cadence.
