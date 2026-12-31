@@ -18,7 +18,14 @@ The player drags parts from an inventory tray (side/top of screen) onto connecti
 - **Polarity is real:** batteries show big + and − terminals; parts like LEDs only work one way around (marked clearly). A reversed LED stays dark with gentle feedback. The pre-reader can read letters, + and −, but no words — so all labels are symbols.
 - **Win flow:** goal met → confetti + chime celebration → board stays live for free tinkering → big green arrow (top-right) leads onward when ready.
 
-## First ladder (draft — pending confirmation)
+## Inventory and manipulation mechanics (agreed)
+
+- Inventory is finite: each part shows a count badge (×2, ×5…) — numbers up to 20 are readable. Limited wire counts are deliberately part of later puzzle design.
+- Wire: select from inventory, drag node-to-node to connect. To remove, drag either end off its node — the wire snaps back to the inventory. Tapping or dragging along a wire's length does nothing. No loose wires sit in the work area; wires exist only as connections.
+- Other parts: draggable into and out of the inventory freely (the tray acts as both shelf and storage).
+- These two interaction styles will need playtesting experimentation to feel natural together.
+
+## First ladder (agreed for now — may revisit later)
 
 1. Battery and bulb in fixed spots; connect with wires. "A path makes things work."
 2. Add a switch in the loop; flip closed to light, flip back off. Switches control flow.
@@ -35,7 +42,7 @@ Battery, wire, switch, bulb. Drag-to-place and drag-between-nodes wiring, green/
 
 - First-ladder order above needs the creative director's final confirmation.
 - Ambient background music (with mute): candidate for playtesting feel.
-- Wire color language: neutral wires vs. matching terminal colors (+ red / − black).
+- Wire color language: whether wires/terminals are color-coded to reinforce + and −, or stay visually plain.
 
 ## Try during playtesting
 
