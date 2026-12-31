@@ -16,6 +16,7 @@ The player drags parts from an inventory tray (side/top of screen) onto connecti
 
 - **Short circuits:** wiring around the bulb in a bare loop triggers a playful zap (sparks, wobble, "zap" sound), then the offending loop's wires pop back into the tray. No dead-end states; board returns clean and editable.
 - **Polarity is real:** batteries show big + and − terminals; parts like LEDs only work one way around (marked clearly). A reversed LED stays dark with gentle feedback. The pre-reader can read letters, + and −, but no words — so all labels are symbols.
+- **Color language (agreed):** color-coding only where it teaches something — wires stay neutral (they install either direction), terminals carry big +/− symbols with the + subtly tinted red; polarized parts get their markings shown clearly.
 - **Win flow:** goal met → confetti + chime celebration → board stays live for free tinkering → big green arrow (top-right) leads onward when ready.
 
 ## Inventory and manipulation mechanics (agreed)
@@ -42,7 +43,7 @@ Battery, wire, switch, bulb. Drag-to-place and drag-between-nodes wiring, green/
 
 - First-ladder order above needs the creative director's final confirmation.
 - Ambient background music (with mute): candidate for playtesting feel.
-- Wire color language: whether wires/terminals are color-coded to reinforce + and −, or stay visually plain.
+
 
 ## Try during playtesting
 
