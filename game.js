@@ -523,10 +523,14 @@ function finishPartMove(e) {
     if (performance.now() - t0 < 400 && p.type === 'switch') toggleSwitch(p);
     return;
   }
-  var pt = clientToBoard(e.clientX, e.clientY);
   var r = boardRect();
+  if (e.clientY >= r.bottom) {
+    returnPart(p); /* dropped onto the tray: back to inventory */
+    return;
+  }
+  var pt = clientToBoard(e.clientX, e.clientY);
   if (pt.x < 0 || pt.y < 0 || pt.x > r.width || pt.y > r.height) {
-    returnPart(p); /* dropped onto the tray/off-board: back to inventory */
+    returnPart(p); /* dropped off-board: back to inventory */
     return;
   }
   var pos = clampPart(p.type, pt.x, pt.y);
