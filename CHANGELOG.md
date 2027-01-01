@@ -35,3 +35,9 @@
 - Tap vs. drag now shares one 12 px travel threshold (`TAP_MOVE`), replacing the old 8 px for part moves and the removed `REMOVE_R = 34` pull-off distance. Cache bumped to `circuits-v3`.
 
 Verified: static review only (delimiters balanced, no dead references, handler-order reasoning). Not run in a browser — see PROJECT.md verification status. Owner playtest on a phone is the gate.
+
+## 2026-12-31 — Fix: dragging parts back to inventory
+
+- Dragging a placed part onto the tray now returns it to inventory (count badge goes up, connected wires come back too). Previously the drop was mis-detected as still on-board because the release coordinates were measured from the board's top-left corner; the part was clamped to the bottom edge and vanished instead of returning.
+- Fix: `finishPartMove` checks the raw pointer position against the board's bottom edge before converting to board coordinates; anything at or below that line counts as a tray drop. Off-board drops elsewhere still return the part, unchanged.
+- Cache bumped to `circuits-v4`. Verified by static review only; owner playtest on a phone is the gate.

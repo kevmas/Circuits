@@ -6,6 +6,8 @@ Date: 2026-12-31. Working build: Milestone 1 draft plus audio-session and placem
 
 Placement gestures in `game.js` + `.chip.selected` styling in `index.html`; cache bumped to `circuits-v3`. No browser run, nothing published.
 
+Follow-up fix (same day): dragging a part onto the tray now returns it to inventory. `finishPartMove` in `game.js` compares the raw pointer Y against the board's bottom edge before converting to board coordinates — previously the release was measured from the board's top-left corner and always counted as on-board, so the part was clamped to the bottom edge and vanished instead of returning (wires attached to it were silently kept). Cache bumped to `circuits-v4`; committed locally, not pushed.
+
 - PROJECT.md: replaced the speculative structure with the real one; split “current status” into build/scope/verification/env limits/publishing procedure.
 - New ARCHITECTURE.md (layer boundaries, coordinate and save-state conventions), ROADMAP.md (M1 gate through M4, deferred owner decisions), this handoff.
 - CHANGELOG.md entry for the docs pass.
