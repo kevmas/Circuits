@@ -31,12 +31,23 @@ var boardEl, trayEl, restartBtn;
 
 /* ---------------- tiny synth audio (no asset files, works offline) ---------------- */
 var ac = null;
+/* Ask the browser to treat this tab as background audio (playback), so sound is
+   not tied to the ringer/silent switch. Supported on Chrome Android; iOS Safari
+   has no such API, and unknown browsers are simply ignored. */
+function requestPlaybackSession() {
+  try {
+    var s = navigator.audioSession;
+    if (s && typeof s.setType === 'function') { s.setType('playback'); }
+    else if (s && s.type !== 'playback') { s.type = 'playback'; }
+  } catch (err) {}
+}
 function audioCtx() {
   if (!ac) {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (AC) { try { ac = new AC(); } catch (err) { ac = null; } }
   }
   if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (err) {} }
+  requestPlaybackSession();
   return ac;
 }
 function chime() {

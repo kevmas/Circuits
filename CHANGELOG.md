@@ -16,3 +16,11 @@
 - Static code review completed: no incomplete implementations or errors found.
   NOT verified by actually running the game — see PROJECT.md "Unverified" list.
 - Scratch/test files from earlier interrupted sessions removed; screenshots kept.
+
+## 2026-12-31 — Audio session request (ringer-mute workaround attempt)
+
+- game.js calls navigator.audioSession.setType("playback") whenever the audio context is
+  created or resumed, guarded by feature detection + try/catch.
+- Intent: keep chime/buzz audible regardless of the silent switch. That API exists on
+  Chrome Android; iOS Safari does not support it, so if an iPhone test shows no change,
+  the cause is the platform rather than this build. Cache version bumped to circuits-v2.
