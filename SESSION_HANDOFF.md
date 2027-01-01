@@ -1,6 +1,38 @@
 # Circuits — Session Handoff
 
-Date: 2026-12-31. Working build: Milestone 1 draft plus audio-session and placement-gesture work on branch `main`, committed locally (nothing pushed).
+Date: 2027-01-01. Working build: Button switch, unlimited wires, two-row tray layout on branch `main`, committed locally (nothing pushed).
+
+## What changed this session
+
+**New part type:** Button switch (circular orange cap). Press-and-hold behavior: active only while finger is actively pressing; releasing turns it off. Visual darkens when pressed, brightens on release.
+
+**Wire inventory:** Now unlimited by default (Infinity). Badge displays ∞ symbol instead of a number. Future levels may impose limits via level data overriding TOTAL_INV.wire.
+
+**Tray layout:** Expanded to two horizontal rows. Row 1: wire, battery, bulb. Row 2: switch, button. This accommodates the new button chip without overcrowding narrow screens.
+
+**Circuit solver:** Button switch participates in reachability like a closed switch — current flows through it only while pressed.
+
+**Save/load:** Wire count persists as either Infinity or a finite number depending on level constraints.
+
+Cache version bumped to circuits-v6. Committed locally, not pushed.
+
+## Files that matter
+
+`game.js` (button logic, wire infinity handling, two-row tray), `index.html` (button CSS, tray rows), `sw.js` (cache v6). Docs: CHANGELOG.md, PROJECT.md, ARCHITECTURE.md updated.
+
+## Verification performed
+
+Static review of game.js, index.html, sw.js: balanced delimiters, no dead references. No browser execution, no synthetic gameplay tests — see PROJECT.md "Verification status".
+
+## Outstanding
+
+1. **Manual playtest is the only gate.** Owner plays on a phone via the Pages URL. Untested: button press-and-hold feel on real finger (tap vs. hold discrimination), two-row tray sizing on narrow screens, wire ∞ badge legibility, save/load round-trip with Infinity wire count.
+2. **Owner decisions pending:** first-ladder order confirmation; ambient music with mute in playtesting? Also worth asking: should button switch be included in M1 or deferred to M4 (richer worlds)?
+3. **Before publishing:** `CACHE_NAME` is circuits-v6; stage tracked files explicitly (no `git add -A`); push to `origin/main` only with explicit authorization.
+
+## Next action for a new session
+
+Read PROJECT.md and this file, then take owner playtest feedback on button switch behavior or ask the pending design questions. Do not restart browser-automation troubleshooting — see PROJECT.md "Environment limitations".
 
 ## What changed this session
 
