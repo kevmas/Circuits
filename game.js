@@ -12,7 +12,7 @@ var PART_GEOM = {
 };
 var SNAP_R = 46;      /* how close the finger must get to a terminal before a wire anchors (px) */
 var TAP_MOVE = 12;    /* finger travel (px) that separates a tap from a drag */
-var BUTTON_DRAG_THRESHOLD = 8; /* finger travel (px) on a button that turns a press into a drag */
+var BUTTON_DRAG_THRESHOLD = 12; /* finger travel (px) on a button that turns a press into a drag */
 var SAVE_KEY = 'circuits-m1-v1';
 var NS = 'http://www.w3.org/2000/svg';
 
@@ -249,17 +249,19 @@ function hasWireBetween(ap, bp) {
 /* ---------------- relocating an existing wire end ---------------- */
 function startRelocate(dot, ev) {
   var pid = +dot.dataset.p, n = +dot.dataset.n;
-  var ends = [];
-  wires.forEach(function (w) {
+  /* Grab only the most recently placed wire touching this dot */
+  var rec = null;
+  for (var i = wires.length - 1; i >= 0; i--) {
+    var w = wires[i];
     var field = (w.a.p === pid && w.a.n === n) ? 'a' : ((w.b.p === pid && w.b.n === n) ? 'b' : null);
-    if (field) ends.push({ w: w, field: field });
-  });
-  if (!ends.length) return false;
-  gesture = { mode: 'relocate', dot: dot, ends: ends, startX: ev.clientX, startY: ev.clientY, moved: false };
+    if (field) { rec = { w: w, field: field }; break; }
+  }
+  if (!rec) return false;
+  gesture = { mode: 'relocate', dot: dot, rec: rec, startX: ev.clientX, startY: ev.clientY, moved: false };
   /* ghost shows the anchored end stretching to the finger */
   layerGhost.innerHTML = '';
-  var w0 = ends[0].w;
-  var otherRef = ends[0].field === 'a' ? w0.b : w0.a;
+  var w0 = rec.w;
+  var otherRef = rec.field === 'a' ? w0.b : w0.a;
   var c = termCenter(otherRef);
   var ghostPath = document.createElementNS(NS, 'path');
   ghostPath.setAttribute('class', 'ghost-line');
@@ -274,29 +276,24 @@ function relocateMove(e) {
   clearHighlights();
   var nearDot = nearestTerm(pt); /* the end snaps where the finger lands */
   if (nearDot) nearDot.classList.add('candidate');
-  var w0 = gesture.ends[0].w;
-  var otherRef = gesture.ends[0].field === 'a' ? w0.b : w0.a;
+  var w0 = gesture.rec.w;
+  var otherRef = gesture.rec.field === 'a' ? w0.b : w0.a;
   var c = termCenter(otherRef);
   if (c) gesture.ghostPath.setAttribute('d', 'M ' + c.x + ' ' + c.y + ' L ' + pt.x + ' ' + pt.y);
 }
 function relocateFinish(e) {
   clearHighlights();
   layerGhost.innerHTML = '';
-  var dot = gesture.dot, ends = gesture.ends, moved = gesture.moved;
+  var dot = gesture.dot, rec = gesture.rec, moved = gesture.moved;
   gesture = null;
   if (!moved) return; /* a tap on an endpoint changes nothing */
   var nearDot = nearestTerm(clientToBoard(e.clientX, e.clientY));
   if (!nearDot || nearDot === dot) { removeWireFromDot(dot); return; } /* pulled off into empty space */
   var target = { p: +nearDot.dataset.p, n: +nearDot.dataset.n };
-  var changed = false;
-  ends.forEach(function (rec) {
-    var otherRef = rec.field === 'a' ? rec.w.b : rec.w.a;
-    if (otherRef.p === target.p && otherRef.n === target.n) return; /* would collapse the wire */
-    if (hasWireBetween(target, otherRef)) return;                    /* already exists */
-    if (rec.field === 'a') { rec.w.a = target; } else { rec.w.b = target; }
-    changed = true;
-  });
-  if (!changed) return;
+  var otherRef = rec.field === 'a' ? rec.w.b : rec.w.a;
+  if (otherRef.p === target.p && otherRef.n === target.n) return; /* would collapse the wire */
+  if (hasWireBetween(target, otherRef)) return;                    /* already exists */
+  if (rec.field === 'a') { rec.w.a = target; } else { rec.w.b = target; }
   drawWires();
   evaluate('constructive');
   save();
@@ -639,6 +636,7 @@ function onMove(e) {
       p.x = e.clientX - boardRect().left;
       p.y = e.clientY - boardRect().top;
       layoutPart(p);
+      drawWires(); /* keep wires following the dragged part */
     }
   } else if (m === 'partmove') {
     var dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
@@ -652,6 +650,7 @@ function onMove(e) {
       p.x = e.clientX - boardRect().left;
       p.y = e.clientY - boardRect().top;
       layoutPart(p);
+      drawWires(); /* keep wires following the dragged part */
     }
   }
 }
