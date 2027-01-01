@@ -31,9 +31,11 @@ var boardEl, trayEl, restartBtn;
 
 /* ---------------- tiny synth audio (no asset files, works offline) ---------------- */
 var ac = null;
-/* Ask the browser to treat this tab as background audio (playback), so sound is
-   not tied to the ringer/silent switch. Supported on Chrome Android; iOS Safari
-   has no such API, and unknown browsers are simply ignored. */
+/* Route this page's audio onto the media/playback channel so it is NOT muted by the
+   iPhone ring/silent switch. navigator.audioSession ships on iOS 17+ / Safari 17+
+   and Chrome Android; anything else is a silent no-op (WebKit bug 237322). It has to
+   be set synchronously inside a tap handler before the context starts, so it is also
+   hooked onto pointerdown in init(). */
 function requestPlaybackSession() {
   try {
     var s = navigator.audioSession;
@@ -42,12 +44,12 @@ function requestPlaybackSession() {
   } catch (err) {}
 }
 function audioCtx() {
+  requestPlaybackSession();
   if (!ac) {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (AC) { try { ac = new AC(); } catch (err) { ac = null; } }
   }
   if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (err) {} }
-  requestPlaybackSession();
   return ac;
 }
 function chime() {
@@ -525,6 +527,7 @@ function init() {
   if (!ok) save(); /* fresh start: persist initial state */
   refreshLights();
 
+  document.addEventListener('pointerdown', requestPlaybackSession, true);
   restartBtn.addEventListener('click', function () { restart(); });
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);

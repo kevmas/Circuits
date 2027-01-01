@@ -21,6 +21,8 @@
 
 - game.js calls navigator.audioSession.setType("playback") whenever the audio context is
   created or resumed, guarded by feature detection + try/catch.
-- Intent: keep chime/buzz audible regardless of the silent switch. That API exists on
-  Chrome Android; iOS Safari does not support it, so if an iPhone test shows no change,
-  the cause is the platform rather than this build. Cache version bumped to circuits-v2.
+- Intent: keep chime/buzz audible regardless of the ring/silent switch (WebKit bug
+  237322: Web Audio defaults to iOS's ringer channel). The API ships on Safari/iOS 17+
+  and Chrome Android, so an iPhone on iOS 16 or older will still be muted — that is a
+  platform limit, not a defect in this build. Set synchronously on pointerdown as well,
+  since setting it after the context starts is unreliable. Cache bumped to circuits-v2.
