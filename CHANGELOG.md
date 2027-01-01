@@ -41,3 +41,9 @@ Verified: static review only (delimiters balanced, no dead references, handler-o
 - Dragging a placed part onto the tray now returns it to inventory (count badge goes up, connected wires come back too). Previously the drop was mis-detected as still on-board because the release coordinates were measured from the board's top-left corner; the part was clamped to the bottom edge and vanished instead of returning.
 - Fix: `finishPartMove` checks the raw pointer position against the board's bottom edge before converting to board coordinates; anything at or below that line counts as a tray drop. Off-board drops elsewhere still return the part, unchanged.
 - Cache bumped to `circuits-v4`. Verified by static review only; owner playtest on a phone is the gate.
+
+## 2026-12-31 — Fix: parts not actually returned to inventory on tray drop
+
+- The previous fix made tray drops detectable, but `returnPart` never restored the part's own count — it only gave back wires attached to the part. A battery dragged to the tray was destroyed and its chip stayed at zero (the part was silently consumed).
+- Fix: `returnPart` now does `inv[p.type] += 1` and refreshes that chip's badge before destroying the part. Wire refund behaviour unchanged.
+- Cache bumped to `circuits-v5`. Verified by static review only; owner playtest on a phone is the gate.

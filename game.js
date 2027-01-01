@@ -409,6 +409,8 @@ function returnPart(p) {
     if (w.a.p === p.id || w.b.p === p.id) { inv.wire += 1; return false; }
     return true;
   });
+  inv[p.type] += 1; /* the part itself goes back to inventory */
+  updateBadge(p.type);
   updateBadge('wire');
   destroyPart(p);
   drawWires();
