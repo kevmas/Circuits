@@ -3,11 +3,12 @@
 'use strict';
 
 /* ---------------- constants ---------------- */
-var TOTAL_INV = { wire: 3, battery: 1, bulb: 1, switch: 1 };
+var TOTAL_INV = { wire: Infinity, battery: 1, bulb: 1, switch: 1, button: 1 };
 var PART_GEOM = {
   battery: { w: 78, h: 54, clamp: 92, terms: [{ dx: -57, dy: 0 }, { dx: 57, dy: 0 }] },
   bulb:    { w: 74, h: 74, clamp: 56, terms: [{ dx: -40, dy: 0 }, { dx: 40, dy: 0 }] },
-  switch:  { w: 90, h: 44, clamp: 62, terms: [{ dx: -48, dy: 0 }, { dx: 48, dy: 0 }] }
+  switch:  { w: 90, h: 44, clamp: 62, terms: [{ dx: -48, dy: 0 }, { dx: 48, dy: 0 }] },
+  button:  { w: 60, h: 60, clamp: 70, terms: [{ dx: -36, dy: 0 }, { dx: 36, dy: 0 }] }
 };
 var SNAP_R = 46;      /* how close the finger must get to a terminal before a wire anchors (px) */
 var TAP_MOVE = 12;    /* finger travel (px) that separates a tap from a drag */
@@ -16,7 +17,7 @@ var NS = 'http://www.w3.org/2000/svg';
 
 /* ---------------- state ---------------- */
 var inv = Object.assign({}, TOTAL_INV);
-var parts = [];       /* {id,type,x,y,closed,el,dotEls,symEls} */
+var parts = [];       /* {id,type,x,y,closed,pressed,el,dotEls,symEls} */
 var wires = [];       /* {a:{p,n}, b:{p,n}} - p is a part id, n is terminal index */
 var chips = {};
 var pidSeq = 1;
@@ -25,6 +26,7 @@ var gesture = null;
 var selectedType = null;   /* inventory chip highlighted by a tap, awaiting board placement */
 var layerWires = null, layerGhost = null;
 var pulseTimer = null;
+var pressedButtonPart = null; /* tracks which button is currently being held down */
 
 /* ---------------- dom refs ---------------- */
 function el(id) { return document.getElementById(id); }
@@ -95,7 +97,7 @@ function partById(pid) {
 }
 function termKey(p, n) { return p + ':' + n; }
 
-/* reachable terminals walking wires and closed switches from one battery pole */
+/* reachable terminals walking wires and closed switches/buttons from one battery pole */
 function reachFrom(startKey) {
   var adj = {};
   function link(a, b) {
@@ -107,6 +109,7 @@ function reachFrom(startKey) {
   wires.forEach(function (w) { link(termKey(w.a.p, w.a.n), termKey(w.b.p, w.b.n)); });
   parts.forEach(function (s) {
     if (s.type === 'switch' && s.closed) link(termKey(s.id, 0), termKey(s.id, 1));
+    if (s.type === 'button' && s.pressed) link(termKey(s.id, 0), termKey(s.id, 1));
   });
   var seen = {}; seen[startKey] = true;
   var stack = [startKey];
@@ -312,8 +315,11 @@ function finishWire(e) {
   });
   if (dup) return;
   wires.push({ a: ap, b: bp });
-  inv.wire -= 1;
-  updateBadge('wire');
+  /* Wire count only decrements if limited (not Infinity) */
+  if (inv.wire !== Infinity) {
+    inv.wire -= 1;
+    updateBadge('wire');
+  }
   drawWires();
   evaluate('constructive');
   save();
@@ -323,7 +329,10 @@ function removeWireFromDot(dot) {
   function mine(w) { return (w.a.p === pid && w.a.n === n) || (w.b.p === pid && w.b.n === n); }
   var count = wires.filter(mine).length;
   if (!count) return false;
-  inv.wire += count;
+  /* Wire count only increments if limited (not Infinity) */
+  if (inv.wire !== Infinity) {
+    inv.wire += count;
+  }
   wires = wires.filter(function (w) { return !mine(w); });
   updateBadge('wire');
   drawWires();
@@ -340,11 +349,12 @@ function partMarkup(type) {
       '<svg class="filament" viewBox="0 0 26 18"><path d="M3 15 L8 4 L14 12 L20 4 L24 13" fill="none" stroke="#6b7280" stroke-width="2.5"></path></svg></div>';
   }
   if (type === 'switch') return '<div class="switch-base"></div><div class="switch-lever"></div>';
+  if (type === 'button') return '<div class="button-cap"></div>';
   return '';
 }
 function createPart(type, x, y, closed, id) {
   var g = PART_GEOM[type];
-  var p = { id: (id === undefined || id === null) ? pidSeq++ : id, type: type, x: x, y: y, closed: !!closed, el: null, dotEls: [], symEls: [] };
+  var p = { id: (id === undefined || id === null) ? pidSeq++ : id, type: type, x: x, y: y, closed: !!closed, pressed: false, el: null, dotEls: [], symEls: [] };
   if (p.id >= pidSeq) pidSeq = p.id + 1;
   var dom = document.createElement('div');
   dom.className = 'part ' + type + (type === 'switch' ? (p.closed ? ' closed' : ' open') : '');
@@ -378,7 +388,16 @@ function createPart(type, x, y, closed, id) {
 
   dom.addEventListener('pointerdown', function (e) {
     e.preventDefault();
-    gesture = { mode: 'partmove', part: p, startX: e.clientX, startY: e.clientY, t0: performance.now(), moved: false };
+    if (type === 'button') {
+      /* Button switch: press-and-hold behavior */
+      p.pressed = true;
+      p.el.classList.add('pressed');
+      pressedButtonPart = p;
+      evaluate('constructive');
+      save();
+    } else {
+      gesture = { mode: 'partmove', part: p, startX: e.clientX, startY: e.clientY, t0: performance.now(), moved: false };
+    }
   });
   return p;
 }
@@ -406,7 +425,11 @@ function destroyPart(p) {
 }
 function returnPart(p) {
   wires = wires.filter(function (w) {
-    if (w.a.p === p.id || w.b.p === p.id) { inv.wire += 1; return false; }
+    if (w.a.p === p.id || w.b.p === p.id) {
+      /* Wire count only increments if limited (not Infinity) */
+      if (inv.wire !== Infinity) inv.wire += 1;
+      return false;
+    }
     return true;
   });
   inv[p.type] += 1; /* the part itself goes back to inventory */
@@ -431,34 +454,61 @@ function toggleSwitch(p) {
   evaluate(p.closed ? 'constructive' : 'neutral'); /* flipping open breaks a lit circuit -> soft red */
   save();
 }
+function releaseButton() {
+  if (pressedButtonPart) {
+    pressedButtonPart.pressed = false;
+    pressedButtonPart.el.classList.remove('pressed');
+    evaluate('neutral'); /* releasing button breaks the circuit */
+    save();
+    pressedButtonPart = null;
+  }
+}
 
 /* ---------------- tray + badges ---------------- */
 var CHIP_ICONS = {
   wire: '<svg width="54" height="40" viewBox="0 0 54 40"><path d="M7 28 C17 28 19 12 27 12 C35 12 37 28 47 28" stroke="#8b93a0" stroke-width="6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="28" r="4.5" fill="#8b93a0"></circle><circle cx="47" cy="28" r="4.5" fill="#8b93a0"></circle></svg>',
   battery: '<svg width="58" height="42" viewBox="0 0 58 42"><rect x="6" y="11" width="46" height="29" rx="7" fill="#57606e"></rect><text x="19" y="32" font-size="16" font-weight="800" fill="#e78b81" text-anchor="middle">+</text><text x="41" y="32" font-size="16" font-weight="800" fill="#ffffff" text-anchor="middle">\u2212</text></svg>',
   bulb: '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="19" r="13" fill="transparent" stroke="#9aa0ad" stroke-width="3"></circle><path d="M18 24 L21 15 L25 21 L29 14" stroke="#6b7280" stroke-width="2" fill="none"></path><rect x="18" y="32" width="10" height="6" rx="2" fill="#c8ccd4"></rect></svg>',
-  switch: '<svg width="62" height="40" viewBox="0 0 62 40"><rect x="6" y="18" width="50" height="14" rx="7" fill="#57606e"></rect><line x1="30" y1="25" x2="48" y2="9" stroke="#9aa0ad" stroke-width="8" stroke-linecap="round"></line></svg>'
+  switch: '<svg width="62" height="40" viewBox="0 0 62 40"><rect x="6" y="18" width="50" height="14" rx="7" fill="#57606e"></rect><line x1="30" y1="25" x2="48" y2="9" stroke="#9aa0ad" stroke-width="8" stroke-linecap="round"></line></svg>',
+  button: '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="23" r="18" fill="#ff9500"></circle><circle cx="23" cy="23" r="12" fill="#ffb34d"></circle></svg>'
 };
 function buildTray() {
   trayEl.innerHTML = '';
-  Object.keys(TOTAL_INV).forEach(function (type) {
-    var chip = document.createElement('div');
-    chip.className = 'chip';
-    chip.innerHTML = '<span class="chip-icon">' + CHIP_ICONS[type] + '</span><span class="badge"></span>';
-    trayEl.appendChild(chip);
-    chips[type] = chip;
-    updateBadge(type);
-    chip.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      if (inv[type] < 1) return; /* empty: no reaction */
-      if (type === 'wire') startWireDrag(e.clientX, e.clientY, true);
-      else startChipDrag(e, type, chip);
+  /* Two rows: row 1 = wire, battery, bulb; row 2 = switch, button */
+  var row1Types = ['wire', 'battery', 'bulb'];
+  var row2Types = ['switch', 'button'];
+
+  function buildRow(types) {
+    var rowDiv = document.createElement('div');
+    rowDiv.className = 'tray-row';
+    types.forEach(function (type) {
+      var chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = '<span class="chip-icon">' + CHIP_ICONS[type] + '</span><span class="badge"></span>';
+      rowDiv.appendChild(chip);
+      chips[type] = chip;
+      updateBadge(type);
+      chip.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (inv[type] < 1) return; /* empty: no reaction */
+        if (type === 'wire') startWireDrag(e.clientX, e.clientY, true);
+        else startChipDrag(e, type, chip);
+      });
     });
-  });
+    trayEl.appendChild(rowDiv);
+  }
+
+  buildRow(row1Types);
+  buildRow(row2Types);
 }
 function updateBadge(type) {
   var b = chips[type].querySelector('.badge');
-  b.textContent = inv[type];
+  /* Wire shows infinity symbol when unlimited */
+  if (type === 'wire' && inv.wire === Infinity) {
+    b.textContent = '\u221E'; /* ∞ */
+  } else {
+    b.textContent = inv[type];
+  }
   chips[type].classList.toggle('empty', inv[type] < 1);
   if (inv[type] < 1 && selectedType === type) clearSelection(); /* nothing left to place */
 }
@@ -469,6 +519,7 @@ function ghostMarkup(type) {
       '<svg class="filament" viewBox="0 0 26 18"><path d="M3 15 L8 4 L14 12 L20 4 L24 13" fill="none" stroke="#6b7280" stroke-width="2.5"></path></svg></div>';
   }
   if (type === 'switch') return '<div class="switch-base"></div><div class="switch-lever"></div>';
+  if (type === 'button') return '<div class="button-cap"></div>';
   return '';
 }
 function startChipDrag(e, type, chip) {
@@ -587,6 +638,9 @@ function onMove(e) {
   }
 }
 function onUp(e) {
+  /* Release any held button first */
+  releaseButton();
+
   if (!gesture) return;
   var m = gesture.mode;
   /* A tap highlights the chip. Two forms: barely any finger travel, or still over the tray
@@ -634,7 +688,12 @@ function load() {
   if (s.inv && typeof s.inv === 'object') {
     Object.keys(TOTAL_INV).forEach(function (k) {
       var v = s.inv[k];
-      inv[k] = (typeof v === 'number' && v >= 0 && v <= TOTAL_INV[k]) ? v : TOTAL_INV[k];
+      /* Wire can be Infinity or a finite number */
+      if (k === 'wire') {
+        inv.wire = (typeof v === 'number' && v >= 0) ? v : TOTAL_INV.wire;
+      } else {
+        inv[k] = (typeof v === 'number' && v >= 0 && v <= TOTAL_INV[k]) ? v : TOTAL_INV[k];
+      }
     });
   }
   wires = Array.isArray(s.wires) ? s.wires.filter(function (w) {
@@ -650,6 +709,7 @@ function restart() {
   parts.slice().forEach(function (p) { destroyPart(p); });
   wires = [];
   clearSelection();
+  releaseButton(); /* ensure any held button is released on restart */
   Object.keys(TOTAL_INV).forEach(function (k) { inv[k] = TOTAL_INV[k]; updateBadge(k); });
   drawWires();
   refreshLights();

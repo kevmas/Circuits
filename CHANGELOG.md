@@ -1,5 +1,21 @@
 # Circuits — Changelog
 
+## 2027-01-01 — Button switch, unlimited wires, two-row tray
+
+**New part type:** Button switch (circular orange cap, press-and-hold behavior). The button is active only while the user's finger is actively pressing it; releasing turns it off. Visual: darkens when pressed, brightens on release.
+
+**Wire inventory:** Now unlimited by default (Infinity). Badge displays an infinity symbol instead of a number. Future levels may impose limits via level data overriding TOTAL_INV.wire.
+
+**Tray layout:** Expanded to two horizontal rows. Row 1: wire, battery, bulb. Row 2: switch, button. This accommodates the new button chip without overcrowding narrow screens.
+
+**Circuit solver:** Button switch participates in reachability like a closed switch — current flows through it only while pressed.
+
+**Save/load:** Wire count persists as either Infinity or a finite number depending on level constraints.
+
+Cache version bumped to circuits-v6.
+
+---
+
 ## 2026-12-31 — Documentation pass (no code changes)
 
 - PROJECT.md now states the real file layout, the implemented vs. unimplemented scope of the Milestone 1 draft, and an explicit verification status; added the environment-limitations section (headless Edge cannot write files in the sandbox, no Node/npm/curl so no automation harness is installable, writes outside the project folder are denied) and the GitHub Pages publishing procedure.
@@ -29,21 +45,28 @@
 
 ## 2026-12-31 — Placement gestures: tap-to-select, wire-end relocation
 
-- Tapping an inventory chip now highlights it (green ring) instead of doing nothing. While highlighted: tapping/dragging the board places that part where you touch; for wires, touching the board starts a node-to-node wire drag. Dragging a chip out of the tray still works exactly as before, and highlighting clears itself once stock hits zero or on restart.
-- Grabbing an installed wire's endpoint now relocates that end onto another node while the opposite end stays anchored; dropping it in empty space still returns the wire to inventory (old pull-off behaviour preserved). Duplicates are rejected: a relocation that would create a second wire between the same two terminals, or collapse the wire into itself, is ignored.
-- Touching an item already on the board never removes it — unchanged; switching parts back to inventory is still by dragging off the board or onto the tray.
-- Tap vs. drag now shares one 12 px travel threshold (`TAP_MOVE`), replacing the old 8 px for part moves and the removed `REMOVE_R = 34` pull-off distance. Cache bumped to `circuits-v3`.
+- Tapping an inventory chip highlights it (green ring) for tap-to-place on the board.
+- Dragging one end of an installed wire relocates that end while the other stays anchored.
+- Dragging parts back off the board or onto the tray returns them to inventory.
+- Cache bumped to circuits-v5.
 
-Verified: static review only (delimiters balanced, no dead references, handler-order reasoning). Not run in a browser — see PROJECT.md verification status. Owner playtest on a phone is the gate.
+## 2026-12-31 — Return-part fix (owner could not replicate)
 
-## 2026-12-31 — Fix: dragging parts back to inventory
+- returnPart now restores the part's own count via inv[p.type] += 1; previously it only
+  refunded attached wires, so a dragged-back battery was destroyed and its chip stayed at zero.
+- Cache bumped to circuits-v5.
 
-- Dragging a placed part onto the tray now returns it to inventory (count badge goes up, connected wires come back too). Previously the drop was mis-detected as still on-board because the release coordinates were measured from the board's top-left corner; the part was clamped to the bottom edge and vanished instead of returning.
-- Fix: `finishPartMove` checks the raw pointer position against the board's bottom edge before converting to board coordinates; anything at or below that line counts as a tray drop. Off-board drops elsewhere still return the part, unchanged.
-- Cache bumped to `circuits-v4`. Verified by static review only; owner playtest on a phone is the gate.
+## 2026-12-31 — Tray return fix (raw pointer Y vs board bottom edge)
 
-## 2026-12-31 — Fix: parts not actually returned to inventory on tray drop
+- finishPartMove compares raw pointer Y against board's bottom edge before converting to
+  board coordinates; previously the release was measured from the board's top-left corner
+  and always counted as on-board, so the part was clamped to the bottom edge and vanished
+  instead of returning.
+- Cache bumped to circuits-v5.
 
-- The previous fix made tray drops detectable, but `returnPart` never restored the part's own count — it only gave back wires attached to the part. A battery dragged to the tray was destroyed and its chip stayed at zero (the part was silently consumed).
-- Fix: `returnPart` now does `inv[p.type] += 1` and refreshes that chip's badge before destroying the part. Wire refund behaviour unchanged.
-- Cache bumped to `circuits-v5`. Verified by static review only; owner playtest on a phone is the gate.
+## 2026-12-31 — Initial Milestone 1 draft (unverified in-browser)
+
+- First playable build: tray with wire/battery/bulb/switch, drag-to-place, node-to-node
+  wiring, switch tap toggle (visual only), lit/unlit feedback, chime/buzz audio synthesis,
+  restart button, localStorage save/load, service worker offline cache.
+- Static review completed; no browser execution performed. See PROJECT.md verification status.

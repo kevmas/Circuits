@@ -88,8 +88,12 @@
   }
 
   #tray {
-    flex:0 0 auto; background:var(--tray-bg); display:flex; justify-content:center; gap:26px;
+    flex:0 0 auto; background:var(--tray-bg); display:flex; flex-direction:column;
+    align-items:center; gap:16px;
     padding:14px 8px 20px; padding-bottom:max(20px, env(safe-area-inset-bottom));
+  }
+  .tray-row {
+    display:flex; justify-content:center; gap:12px;
   }
   .chip {
     position:relative; width:84px; height:84px; border-radius:16px; background:#fff;
@@ -111,6 +115,7 @@
   .ghost.ghost-battery { width:78px; height:54px; }
   .ghost.ghost-bulb { width:74px; height:74px; }
   .ghost.ghost-switch { width:90px; height:44px; }
+  .ghost.ghost-button { width:60px; height:60px; }
 
   /* ---- Milestone-1 additions (later rules win ties above) ---- */
   /* Parts are positioned by their center point */
@@ -145,10 +150,24 @@
   }
   .part.switch.open .switch-lever { transform: rotate(-32deg); background:#7c828e; }
 
+  /* Button switch: circular orange cap, darkens when pressed */
+  .part.button { width:60px; height:60px; }
+  .button-cap {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:48px; height:48px; border-radius:50%;
+    background:#ff9500;
+    box-shadow:0 2px 6px rgba(0,0,0,.3), inset 0 1px 3px rgba(255,255,255,.4);
+    transition:background .1s ease-out, box-shadow .1s ease-out;
+  }
+  .part.button.pressed .button-cap {
+    background:#cc7700;
+    box-shadow:0 1px 3px rgba(0,0,0,.4), inset 0 2px 4px rgba(0,0,0,.2);
+  }
+
   /* Chip contents and drag ghosts. Tray shrinks on narrow phones so all
-     four chips always fit side by side (84px chips overflowed a 412px screen). */
+     chips always fit side by side (84px chips overflowed a 412px screen). */
   .chip { width:70px; height:70px; border-radius:14px; }
-  #tray { gap:12px; padding-left:6px; padding-right:6px; }
+  #tray { gap:16px; padding-left:6px; padding-right:6px; }
   .badge { min-width:24px; height:22px; font-size:13px; bottom:-5px; right:-3px; }
   .chip-icon { pointer-events:none; display:flex; align-items:center; justify-content:center; transform:scale(.92); }
 </style>
