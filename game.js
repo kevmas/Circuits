@@ -12,6 +12,7 @@ var PART_GEOM = {
 };
 var SNAP_R = 46;      /* how close the finger must get to a terminal before a wire anchors (px) */
 var TAP_MOVE = 12;    /* finger travel (px) that separates a tap from a drag */
+var BUTTON_DRAG_THRESHOLD = 8; /* finger travel (px) on a button that turns a press into a drag */
 var SAVE_KEY = 'circuits-m1-v1';
 var NS = 'http://www.w3.org/2000/svg';
 
@@ -389,12 +390,13 @@ function createPart(type, x, y, closed, id) {
   dom.addEventListener('pointerdown', function (e) {
     e.preventDefault();
     if (type === 'button') {
-      /* Button switch: press-and-hold behavior */
+      /* Button switch: press-and-hold behavior, but allow drag after threshold */
       p.pressed = true;
       p.el.classList.add('pressed');
       pressedButtonPart = p;
       evaluate('constructive');
       save();
+      gesture = { mode: 'buttonpress', part: p, startX: e.clientX, startY: e.clientY, moved: false };
     } else {
       gesture = { mode: 'partmove', part: p, startX: e.clientX, startY: e.clientY, t0: performance.now(), moved: false };
     }
@@ -622,6 +624,22 @@ function onMove(e) {
   else if (m === 'chip') {
     gesture.ghost.style.left = e.clientX + 'px';
     gesture.ghost.style.top = e.clientY + 'px';
+  } else if (m === 'buttonpress') {
+    /* Check if finger has moved past threshold - convert press to drag */
+    var dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
+    if (!gesture.moved && Math.sqrt(dx * dx + dy * dy) > BUTTON_DRAG_THRESHOLD) {
+      gesture.moved = true;
+      /* Release the button press and switch to partmove mode */
+      releaseButton();
+      gesture.mode = 'partmove';
+      gesture.part.el.style.opacity = 0.35;
+    }
+    if (gesture.moved && gesture.mode === 'partmove') {
+      var p = gesture.part;
+      p.x = e.clientX - boardRect().left;
+      p.y = e.clientY - boardRect().top;
+      layoutPart(p);
+    }
   } else if (m === 'partmove') {
     var dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
     if (!gesture.moved && Math.sqrt(dx * dx + dy * dy) > TAP_MOVE) {
@@ -638,8 +656,10 @@ function onMove(e) {
   }
 }
 function onUp(e) {
-  /* Release any held button first */
-  releaseButton();
+  /* Release any held button first (only if still in buttonpress mode) */
+  if (gesture && gesture.mode === 'buttonpress') {
+    releaseButton();
+  }
 
   if (!gesture) return;
   var m = gesture.mode;
