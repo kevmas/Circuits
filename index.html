@@ -55,9 +55,9 @@
   .minus { right: 40px; top: 50%; transform: translateY(-50%); font-size: 24px; color: #fff; }
 
   .bulb-wrap { width: 74px; height: 74px; position: relative; }
-  .bulb-glass { position:absolute; inset:8px; border-radius:50%; background:var(--bulb-off); transition: background .25s, box-shadow .25s; }
+  .bulb-glass { position:absolute; inset:8px; border-radius:50%; background:transparent; border:3px solid #9aa0ad; transition: background .25s, border-color .25s, box-shadow .25s; }
   .filament { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:26px; height:18px; }
-  .part.lit .bulb-glass { background:var(--bulb-lit); box-shadow: 0 0 34px 12px rgba(255,210,62,.55); }
+  .part.lit .bulb-glass { background:var(--bulb-lit); border-color:#e8a90c; box-shadow: 0 0 34px 12px rgba(255,210,62,.55); }
   .part.lit::after {
     content:""; position:absolute; inset:-12px; border-radius:50%; pointer-events:none;
     box-shadow: 0 0 30px 14px rgba(61,220,132,.5);
@@ -107,7 +107,10 @@
     padding:0 6px; pointer-events:none;
   }
 
-  .ghost { position:fixed; z-index:50; pointer-events:none; left:0; top:0; }
+  .ghost { position:fixed; z-index:50; pointer-events:none; left:0; top:0; display:flex; align-items:center; justify-content:center; opacity:.85; transform:translate(-50%,-50%); width:70px; height:70px; border-radius:14px; background:#fff; box-shadow:0 2px 5px rgba(0,0,0,.12); }
+  .ghost.ghost-battery { width:78px; height:54px; }
+  .ghost.ghost-bulb { width:74px; height:74px; }
+  .ghost.ghost-switch { width:90px; height:44px; }
 
   /* ---- Milestone-1 additions (later rules win ties above) ---- */
   /* Parts are positioned by their center point */
@@ -148,10 +151,6 @@
   #tray { gap:12px; padding-left:6px; padding-right:6px; }
   .badge { min-width:24px; height:22px; font-size:13px; bottom:-5px; right:-3px; }
   .chip-icon { pointer-events:none; display:flex; align-items:center; justify-content:center; transform:scale(.92); }
-  .ghost {
-    width:70px; height:70px; border-radius:14px; background:#fff;
-    box-shadow:0 2px 5px rgba(0,0,0,.12); transform:translate(-50%,-50%);
-  }
 </style>
 </head>
 <body>

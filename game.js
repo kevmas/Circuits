@@ -436,7 +436,7 @@ function toggleSwitch(p) {
 var CHIP_ICONS = {
   wire: '<svg width="54" height="40" viewBox="0 0 54 40"><path d="M7 28 C17 28 19 12 27 12 C35 12 37 28 47 28" stroke="#8b93a0" stroke-width="6" fill="none" stroke-linecap="round"></path><circle cx="7" cy="28" r="4.5" fill="#8b93a0"></circle><circle cx="47" cy="28" r="4.5" fill="#8b93a0"></circle></svg>',
   battery: '<svg width="58" height="42" viewBox="0 0 58 42"><rect x="6" y="11" width="46" height="29" rx="7" fill="#57606e"></rect><text x="19" y="32" font-size="16" font-weight="800" fill="#e78b81" text-anchor="middle">+</text><text x="41" y="32" font-size="16" font-weight="800" fill="#ffffff" text-anchor="middle">\u2212</text></svg>',
-  bulb: '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="19" r="13" fill="#9aa0ad"></circle><path d="M18 24 L21 15 L25 21 L29 14" stroke="#6b7280" stroke-width="2" fill="none"></path><rect x="18" y="32" width="10" height="6" rx="2" fill="#c8ccd4"></rect></svg>',
+  bulb: '<svg width="46" height="46" viewBox="0 0 46 46"><circle cx="23" cy="19" r="13" fill="transparent" stroke="#9aa0ad" stroke-width="3"></circle><path d="M18 24 L21 15 L25 21 L29 14" stroke="#6b7280" stroke-width="2" fill="none"></path><rect x="18" y="32" width="10" height="6" rx="2" fill="#c8ccd4"></rect></svg>',
   switch: '<svg width="62" height="40" viewBox="0 0 62 40"><rect x="6" y="18" width="50" height="14" rx="7" fill="#57606e"></rect><line x1="30" y1="25" x2="48" y2="9" stroke="#9aa0ad" stroke-width="8" stroke-linecap="round"></line></svg>'
 };
 function buildTray() {
@@ -462,10 +462,20 @@ function updateBadge(type) {
   chips[type].classList.toggle('empty', inv[type] < 1);
   if (inv[type] < 1 && selectedType === type) clearSelection(); /* nothing left to place */
 }
+function ghostMarkup(type) {
+  if (type === 'battery') return '<div class="battery-body"></div>';
+  if (type === 'bulb') {
+    return '<div class="bulb-wrap"><div class="bulb-glass"></div>' +
+      '<svg class="filament" viewBox="0 0 26 18"><path d="M3 15 L8 4 L14 12 L20 4 L24 13" fill="none" stroke="#6b7280" stroke-width="2.5"></path></svg></div>';
+  }
+  if (type === 'switch') return '<div class="switch-base"></div><div class="switch-lever"></div>';
+  return '';
+}
 function startChipDrag(e, type, chip) {
   gesture = { mode: 'chip', type: type, chipType: type, startX: e.clientX, startY: e.clientY };
-  var gh = chip.cloneNode(true);
-  gh.className = 'ghost';
+  var gh = document.createElement('div');
+  gh.className = 'ghost ghost-' + type;
+  gh.innerHTML = ghostMarkup(type);
   gh.style.left = e.clientX + 'px';
   gh.style.top = e.clientY + 'px';
   document.body.appendChild(gh);
@@ -566,6 +576,13 @@ function onMove(e) {
     if (!gesture.moved && Math.sqrt(dx * dx + dy * dy) > TAP_MOVE) {
       gesture.moved = true;
       gesture.part.el.style.opacity = 0.35;
+    }
+    if (gesture.moved) {
+      /* the part follows the finger live; finishPartMove clamps it on release */
+      var p = gesture.part;
+      p.x = e.clientX - boardRect().left;
+      p.y = e.clientY - boardRect().top;
+      layoutPart(p);
     }
   }
 }
