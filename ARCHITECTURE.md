@@ -8,9 +8,9 @@ Plain ES5-ish JavaScript, no modules, no build step. Three files: `index.html` (
 |---|---|---|
 | Layout, look, glow/pulse states | `index.html` CSS classes on elements JS creates | JS toggles classes (`lit`, `open`, `pulse`, `candidate`, `highlight`) and inline positions; it never writes style values except transform for the drag ghost |
 | Circuit model | `game.js`: `computeLit`, `reachFrom`, `evaluate` | Dumb graph reachability over part terminals. No voltage/current math |
-| Part geometry | `game.js`: `PART_GEOM`, `SNAP_R`, `REMOVE_R`, `TOTAL_INV` | Single source of truth for size, terminal offsets, clamp radius, inventory counts |
+| Part geometry | `game.js`: `PART_GEOM`, `SNAP_R`, `TAP_MOVE`, `TOTAL_INV` | Single source of truth for size, terminal offsets, tap/drag travel threshold, clamp radius, inventory counts |
 | Rendering | `partMarkup`, `layoutPart`, `drawWires`, `buildTray`, `updateBadge` | Parts are absolutely positioned DOM nodes; wires are SVG lines in two `<g>` layers (committed wires + ghost) |
-| Input | `startChipDrag`, `finishChip`, `startWireDrag`, `wireMove`, `finishWire`, `onMove`, `onUp`, gesture state machine | One global `gesture` object describes the active drag: chip, partmove, or wire. Pointer events only (`touch-action: none` in CSS) |
+| Input | `startChipDrag`, `finishChip`, `startWireDrag`, `wireMove`, `finishWire`, `startRelocate`/`relocateFinish` (move one wire end), `startTapPlace`/`finishTapPlace` (tap-to-place), `onBoardDown`, `onMove`, `onUp`, gesture state machine | One global `gesture` object describes the active touch: chip, partmove, wire, relocate or tapplace; `selectedType` holds a highlighted tray chip between touches. Tap vs. drag is decided by 12 px finger travel plus "released over the tray". Pointer events only (`touch-action: none` in CSS) |
 | Audio | `audioCtx`, `chime`, `buzz` | Web Audio synthesis; no audio files, works offline |
 | Persistence | `save`, `load`, `SAVE_KEY` | One localStorage key, versioned payload; wires referencing missing parts are filtered on load |
 

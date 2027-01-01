@@ -1,6 +1,6 @@
 /* Circuits offline shell: caches the static files so the game keeps working
    after the first load (registered from index.html; only used over http/https). */
-var CACHE_NAME = 'circuits-v2';
+var CACHE_NAME = 'circuits-v3';
 var ASSETS = ['./', './index.html', './game.js'];
 
 self.addEventListener('install', function (event) {

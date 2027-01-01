@@ -26,3 +26,12 @@
   and Chrome Android, so an iPhone on iOS 16 or older will still be muted — that is a
   platform limit, not a defect in this build. Set synchronously on pointerdown as well,
   since setting it after the context starts is unreliable. Cache bumped to circuits-v2.
+
+## 2026-12-31 — Placement gestures: tap-to-select, wire-end relocation
+
+- Tapping an inventory chip now highlights it (green ring) instead of doing nothing. While highlighted: tapping/dragging the board places that part where you touch; for wires, touching the board starts a node-to-node wire drag. Dragging a chip out of the tray still works exactly as before, and highlighting clears itself once stock hits zero or on restart.
+- Grabbing an installed wire's endpoint now relocates that end onto another node while the opposite end stays anchored; dropping it in empty space still returns the wire to inventory (old pull-off behaviour preserved). Duplicates are rejected: a relocation that would create a second wire between the same two terminals, or collapse the wire into itself, is ignored.
+- Touching an item already on the board never removes it — unchanged; switching parts back to inventory is still by dragging off the board or onto the tray.
+- Tap vs. drag now shares one 12 px travel threshold (`TAP_MOVE`), replacing the old 8 px for part moves and the removed `REMOVE_R = 34` pull-off distance. Cache bumped to `circuits-v3`.
+
+Verified: static review only (delimiters balanced, no dead references, handler-order reasoning). Not run in a browser — see PROJECT.md verification status. Owner playtest on a phone is the gate.

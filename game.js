@@ -10,7 +10,7 @@ var PART_GEOM = {
   switch:  { w: 90, h: 44, clamp: 62, terms: [{ dx: -48, dy: 0 }, { dx: 48, dy: 0 }] }
 };
 var SNAP_R = 46;      /* how close the finger must get to a terminal before a wire anchors (px) */
-var REMOVE_R = 34;    /* pull distance that lifts a wire off its connection point */
+var TAP_MOVE = 12;    /* finger travel (px) that separates a tap from a drag */
 var SAVE_KEY = 'circuits-m1-v1';
 var NS = 'http://www.w3.org/2000/svg';
 
@@ -22,6 +22,7 @@ var chips = {};
 var pidSeq = 1;
 var closedBefore = false;
 var gesture = null;
+var selectedType = null;   /* inventory chip highlighted by a tap, awaiting board placement */
 var layerWires = null, layerGhost = null;
 var pulseTimer = null;
 
@@ -203,8 +204,8 @@ function clearHighlights() {
 }
 
 /* ---------------- wire gestures ---------------- */
-function startWireDrag() {
-  gesture = { mode: 'wire', anchor: null, cand: null };
+function startWireDrag(x, y, chip) {
+  gesture = { mode: 'wire', anchor: null, cand: null, chipType: chip ? 'wire' : null, startX: x, startY: y };
   layerGhost.innerHTML = '';
   var ghostPath = document.createElementNS(NS, 'path');
   ghostPath.setAttribute('class', 'ghost-line');
@@ -227,6 +228,76 @@ function wireMove(e) {
   var from = gesture.anchor ? dotCenter(gesture.anchor) : pt;
   gesture.ghostPath.setAttribute('d', 'M ' + from.x + ' ' + from.y + ' L ' + pt.x + ' ' + pt.y);
 }
+/* distance travelled by the finger since pointerdown */
+function travelPx(e, g) {
+  var dx = e.clientX - g.startX, dy = e.clientY - g.startY;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+function hasWireBetween(ap, bp) {
+  return wires.some(function (w) {
+    var one = (w.a.p === ap.p && w.a.n === ap.n), two = (w.b.p === ap.p && w.b.n === ap.n);
+    if (!one || !two) return false;
+    var other = one ? w.b : w.a;
+    return (other.p === bp.p && other.n === bp.n);
+  });
+}
+
+/* ---------------- relocating an existing wire end ---------------- */
+function startRelocate(dot, ev) {
+  var pid = +dot.dataset.p, n = +dot.dataset.n;
+  var ends = [];
+  wires.forEach(function (w) {
+    var field = (w.a.p === pid && w.a.n === n) ? 'a' : ((w.b.p === pid && w.b.n === n) ? 'b' : null);
+    if (field) ends.push({ w: w, field: field });
+  });
+  if (!ends.length) return false;
+  gesture = { mode: 'relocate', dot: dot, ends: ends, startX: ev.clientX, startY: ev.clientY, moved: false };
+  /* ghost shows the anchored end stretching to the finger */
+  layerGhost.innerHTML = '';
+  var w0 = ends[0].w;
+  var otherRef = ends[0].field === 'a' ? w0.b : w0.a;
+  var c = termCenter(otherRef);
+  var ghostPath = document.createElementNS(NS, 'path');
+  ghostPath.setAttribute('class', 'ghost-line');
+  if (c) ghostPath.setAttribute('d', 'M ' + c.x + ' ' + c.y + ' L ' + c.x + ' ' + c.y);
+  layerGhost.appendChild(ghostPath);
+  gesture.ghostPath = ghostPath;
+  return true;
+}
+function relocateMove(e) {
+  var pt = clientToBoard(e.clientX, e.clientY);
+  if (!gesture.moved && travelPx(e, gesture) > TAP_MOVE) gesture.moved = true;
+  clearHighlights();
+  var nearDot = nearestTerm(pt); /* the end snaps where the finger lands */
+  if (nearDot) nearDot.classList.add('candidate');
+  var w0 = gesture.ends[0].w;
+  var otherRef = gesture.ends[0].field === 'a' ? w0.b : w0.a;
+  var c = termCenter(otherRef);
+  if (c) gesture.ghostPath.setAttribute('d', 'M ' + c.x + ' ' + c.y + ' L ' + pt.x + ' ' + pt.y);
+}
+function relocateFinish(e) {
+  clearHighlights();
+  layerGhost.innerHTML = '';
+  var dot = gesture.dot, ends = gesture.ends, moved = gesture.moved;
+  gesture = null;
+  if (!moved) return; /* a tap on an endpoint changes nothing */
+  var nearDot = nearestTerm(clientToBoard(e.clientX, e.clientY));
+  if (!nearDot || nearDot === dot) { removeWireFromDot(dot); return; } /* pulled off into empty space */
+  var target = { p: +nearDot.dataset.p, n: +nearDot.dataset.n };
+  var changed = false;
+  ends.forEach(function (rec) {
+    var otherRef = rec.field === 'a' ? rec.w.b : rec.w.a;
+    if (otherRef.p === target.p && otherRef.n === target.n) return; /* would collapse the wire */
+    if (hasWireBetween(target, otherRef)) return;                    /* already exists */
+    if (rec.field === 'a') { rec.w.a = target; } else { rec.w.b = target; }
+    changed = true;
+  });
+  if (!changed) return;
+  drawWires();
+  evaluate('constructive');
+  save();
+}
+
 function finishWire(e) {
   clearHighlights();
   layerGhost.innerHTML = '';
@@ -289,7 +360,9 @@ function createPart(type, x, y, closed, id) {
     p.dotEls.push(dot);
     dot.addEventListener('pointerdown', function (e2) {
       e2.preventDefault();
-      gesture = { mode: 'remove', dot: dot, startX: e2.clientX, startY: e2.clientY };
+      if (!startRelocate(dot, e2)) {
+        gesture = null; /* no wire here: the tap does nothing */
+      }
     });
   });
 
@@ -376,7 +449,7 @@ function buildTray() {
     chip.addEventListener('pointerdown', function (e) {
       e.preventDefault();
       if (inv[type] < 1) return; /* empty: no reaction */
-      if (type === 'wire') startWireDrag();
+      if (type === 'wire') startWireDrag(e.clientX, e.clientY, true);
       else startChipDrag(e, type, chip);
     });
   });
@@ -385,9 +458,10 @@ function updateBadge(type) {
   var b = chips[type].querySelector('.badge');
   b.textContent = inv[type];
   chips[type].classList.toggle('empty', inv[type] < 1);
+  if (inv[type] < 1 && selectedType === type) clearSelection(); /* nothing left to place */
 }
 function startChipDrag(e, type, chip) {
-  gesture = { mode: 'chip', type: type };
+  gesture = { mode: 'chip', type: type, chipType: type, startX: e.clientX, startY: e.clientY };
   var gh = chip.cloneNode(true);
   gh.className = 'ghost';
   gh.style.left = e.clientX + 'px';
@@ -410,6 +484,35 @@ function finishChip(e) {
   evaluate('neutral');
   save();
 }
+/* ---------------- inventory selection: tap a chip, then act on the board ---------------- */
+function setSelected(type) {
+  selectedType = (selectedType === type) ? null : type;
+  Object.keys(chips).forEach(function (k) { chips[k].classList.toggle('selected', k === selectedType); });
+}
+function clearSelection() {
+  selectedType = null;
+  Object.keys(chips).forEach(function (k) { chips[k].classList.remove('selected'); });
+}
+
+/* with a part chip highlighted, tapping the board drops that part there */
+function startTapPlace(type, e) {
+  gesture = { mode: 'tapplace', type: type, startX: e.clientX, startY: e.clientY };
+}
+function finishTapPlace(e) {
+  var type = gesture.type;
+  gesture = null;
+  if (!type || inv[type] < 1) return;
+  var pt = clientToBoard(e.clientX, e.clientY);
+  var r = boardRect();
+  if (pt.x < 0 || pt.y < 0 || pt.x > r.width || pt.y > r.height) return; /* off-board: silent cancel */
+  var pos = clampPart(type, pt.x, pt.y);
+  createPart(type, pos.x, pos.y, true, undefined);
+  inv[type] -= 1;
+  updateBadge(type);
+  evaluate('neutral');
+  save();
+}
+
 function finishPartMove(e) {
   var p = gesture.part;
   var moved = gesture.moved, t0 = gesture.t0;
@@ -429,28 +532,32 @@ function finishPartMove(e) {
   var pos = clampPart(p.type, pt.x, pt.y);
   movePart(p, pos.x, pos.y);
 }
-function removeCheck(e) {
-  var c = dotCenter(gesture.dot);
-  var pt = clientToBoard(e.clientX, e.clientY);
-  var dx = pt.x - c.x, dy = pt.y - c.y;
-  if (Math.sqrt(dx * dx + dy * dy) > REMOVE_R) {
-    removeWireFromDot(gesture.dot);
-    gesture = null;
+
+
+/* ---------------- global pointer routing ---------------- */
+/* a touch that starts on the board only acts while an inventory chip is highlighted */
+function onBoardDown(e) {
+  if (gesture || !selectedType || e.target === restartBtn) return; /* dots/parts/other handlers win first */
+  if (selectedType === 'wire') {
+    if (inv.wire < 1) { clearSelection(); return; }
+    startWireDrag(e.clientX, e.clientY, false);
+  } else if (PART_GEOM[selectedType]) {
+    if (inv[selectedType] < 1) { clearSelection(); return; }
+    startTapPlace(selectedType, e);
   }
 }
 
-/* ---------------- global pointer routing ---------------- */
 function onMove(e) {
   if (!gesture) return;
   var m = gesture.mode;
   if (m === 'wire') wireMove(e);
-  else if (m === 'remove') removeCheck(e);
+  else if (m === 'relocate') relocateMove(e);
   else if (m === 'chip') {
     gesture.ghost.style.left = e.clientX + 'px';
     gesture.ghost.style.top = e.clientY + 'px';
   } else if (m === 'partmove') {
     var dx = e.clientX - gesture.startX, dy = e.clientY - gesture.startY;
-    if (!gesture.moved && Math.sqrt(dx * dx + dy * dy) > 8) {
+    if (!gesture.moved && Math.sqrt(dx * dx + dy * dy) > TAP_MOVE) {
       gesture.moved = true;
       gesture.part.el.style.opacity = 0.35;
     }
@@ -459,8 +566,20 @@ function onMove(e) {
 function onUp(e) {
   if (!gesture) return;
   var m = gesture.mode;
+  /* A tap highlights the chip. Two forms: barely any finger travel, or still over the tray
+     when released - both mean "pick this up" rather than "place it". */
+  var overTray = e.clientY >= boardRect().bottom;
+  if (gesture.chipType && (travelPx(e, gesture) < TAP_MOVE || overTray)) {
+    if (gesture.ghost) gesture.ghost.remove();
+    layerGhost.innerHTML = '';
+    var type = gesture.chipType;
+    gesture = null;
+    setSelected(type);
+    return;
+  }
   if (m === 'wire') finishWire(e);
-  else if (m === 'remove') { gesture = null; }
+  else if (m === 'relocate') relocateFinish(e);
+  else if (m === 'tapplace') { finishTapPlace(e); return; }
   else if (m === 'chip') finishChip(e);
   else if (m === 'partmove') finishPartMove(e);
 }
@@ -507,6 +626,7 @@ function load() {
 function restart() {
   parts.slice().forEach(function (p) { destroyPart(p); });
   wires = [];
+  clearSelection();
   Object.keys(TOTAL_INV).forEach(function (k) { inv[k] = TOTAL_INV[k]; updateBadge(k); });
   drawWires();
   refreshLights();
@@ -526,6 +646,8 @@ function init() {
   var ok = load();
   if (!ok) save(); /* fresh start: persist initial state */
   refreshLights();
+
+  boardEl.addEventListener('pointerdown', onBoardDown);
 
   document.addEventListener('pointerdown', requestPlaybackSession, true);
   restartBtn.addEventListener('click', function () { restart(); });

@@ -1,10 +1,10 @@
 # Circuits — Session Handoff
 
-Date: 2026-12-31. Working build: commit `c5aadd8` (Milestone 1 draft) on branch `main`, tree otherwise clean apart from untracked scratch files.
+Date: 2026-12-31. Working build: Milestone 1 draft plus audio-session and placement-gesture work on branch `main`, committed locally (nothing pushed).
 
 ## What changed this session
 
-Documentation only. No game code touched, no browser run, nothing published.
+Placement gestures in `game.js` + `.chip.selected` styling in `index.html`; cache bumped to `circuits-v3`. No browser run, nothing published.
 
 - PROJECT.md: replaced the speculative structure with the real one; split “current status” into build/scope/verification/env limits/publishing procedure.
 - New ARCHITECTURE.md (layer boundaries, coordinate and save-state conventions), ROADMAP.md (M1 gate through M4, deferred owner decisions), this handoff.
@@ -16,14 +16,14 @@ Documentation only. No game code touched, no browser run, nothing published.
 
 ## Verification performed
 
-Static review of the three game files plus git/environment inspection (`where`, `git log/status/config`). Nothing else. The game has never executed in a browser — see PROJECT.md “Verification status”.
+Static review of `game.js`, `index.html`, `sw.js`: balanced delimiters, no dead references (`REMOVE_R`/`removeCheck` fully removed), and handler-order reasoning for the new board listener. No browser execution, no synthetic gameplay tests — see PROJECT.md “Verification status”.
 
 ## Outstanding
 
-1. **Manual playtest is the only gate.** Owner plays on a phone via the Pages URL. Untested: gesture feel, narrow-screen sizing, 46 px snap radius, save/load round-trip, switch tap-vs-drag, that the Pages URL serves at all.
-2. **Owner decisions pending:** first-ladder order confirmation; ambient music with mute in playtesting?
-3. **Before publishing:** bump `CACHE_NAME` in `sw.js`, stage tracked files explicitly (no `git add -A`), commit locally, then push to `origin/main` only with explicit authorization.
+1. **Manual playtest is the only gate.** Owner plays on a phone via the Pages URL. Untested: gesture feel (tap vs. drag at 12 px travel, wire-end relocation, tap-to-place landing), narrow-screen sizing, 46 px snap radius, save/load round-trip, switch tap-vs-drag, that the Pages URL serves at all.
+2. **Owner decisions pending:** first-ladder order confirmation; ambient music with mute in playtesting? Also worth asking: should a highlighted wire stay selected after use while stock remains (current behaviour), and is relocating onto a terminal already occupied by another wire's end understandable?
+3. **Before publishing:** `CACHE_NAME` is already at `circuits-v3`; stage tracked files explicitly (no `git add -A`); push to `origin/main` only with explicit authorization.
 
 ## Next action for a new session
 
-Read PROJECT.md and this file, then either take owner playtest feedback or ask the pending design questions. Do not restart browser-automation troubleshooting — see PROJECT.md “Environment limitations”.
+Read PROJECT.md and this file, then take owner playtest feedback on the new placement gestures or ask the pending design questions. Do not restart browser-automation troubleshooting — see PROJECT.md “Environment limitations”.

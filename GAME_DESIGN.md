@@ -23,8 +23,11 @@ The player drags parts from an inventory tray (side/top of screen) onto connecti
 
 - Inventory is finite: each part shows a count badge (×2, ×5…) — numbers up to 20 are readable. Limited wire counts are deliberately part of later puzzle design.
 - Wire: select from inventory, drag node-to-node to connect. To remove, drag either end off its node — the wire snaps back to the inventory. Tapping or dragging along a wire's length does nothing. No loose wires sit in the work area; wires exist only as connections.
+- Wire relocation (agreed 2026-12-31): grabbing an installed wire's end and dragging it onto another node moves that end, leaving the opposite end anchored where it was. Dropped in empty space instead, the wire still pulls back to inventory as before.
 - Other parts: draggable into and out of the inventory freely (the tray acts as both shelf and storage).
-- These two interaction styles will need playtesting experimentation to feel natural together.
+- Two ways to place an item (agreed 2026-12-31): drag it out of the tray, or tap its chip in the tray so it highlights, then touch the board — for parts that drops the part where you touched; for wires you drag between two nodes. A highlighted chip stays ready until its stock runs out.
+- Touching an item already on the board never removes it (a switch still only flips). Items come back to inventory by dragging them off the board or back onto the tray.
+- These interaction styles will need playtesting experimentation to feel natural together.
 
 ## First ladder (agreed for now — may revisit later)
 
