@@ -1,6 +1,13 @@
 # Circuits — Session Handoff
 
-Date: 2027-01-01. Working build: Button switch, unlimited wires, two-row tray layout on branch `main`, committed locally (nothing pushed).
+Date: 2027-01-01. Working build: Button switch, unlimited wires, two-row tray layout plus short-circuit zap on branch `main`, committed locally (nothing pushed).
+
+## Latest session — Short-circuit zap (Milestone-2 behavior)
+
+- `game.js`: new `findShort()` walks wires/closed switches/buttons from the battery + pole with predecessor tracking; reaching − without a load yields the exact offending wires and parts. `evaluate('constructive')` now only reacts to shorts (`zapShort`): `shortpulse` glow on involved parts, red `wirezap` flash on offending wire lines, buzz, then auto-removal of the most recently placed offending wire after 800 ms (count refunded if limited). Board-wide pulse removed entirely; incomplete constructive placements are silent. `load()` strips transient `_s` flags off wires; `restart()` clears the removal timer.
+- `index.html`: added `shortpulse` keyframe + `.part.short-pulse, .dot.short-pulse`; added `wirezap` + `.wire-line.short-wire`. Old `#board.pulse` rules deleted (softpulse keyframe kept, now unreferenced).
+- `sw.js`: cache circuits-v7 → v8.
+- Verification: static review only (no stale references; balanced delimiters; no browser run — see PROJECT.md "Verification status"). Untested on a phone: pulse legibility of the red glow ring over wire color, 800 ms removal timing feel, and whether tap-to-place next to an existing short behaves sensibly.
 
 ## What changed this session
 

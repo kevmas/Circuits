@@ -26,7 +26,7 @@ var closedBefore = false;
 var gesture = null;
 var selectedType = null;   /* inventory chip highlighted by a tap, awaiting board placement */
 var layerWires = null, layerGhost = null;
-var pulseTimer = null;
+var shortRemovalTimer = null;
 var pressedButtonPart = null; /* tracks which button is currently being held down */
 
 /* ---------------- dom refs ---------------- */
@@ -82,13 +82,74 @@ function buzz() {
   o.start(t); o.stop(t + 0.36);
 }
 
-/* ---------------- soft red pulse across the board ---------------- */
-function pulseBoard() {
-  if (pulseTimer) { clearTimeout(pulseTimer); }
-  boardEl.classList.remove('pulse');
-  void boardEl.offsetWidth; /* restarts the animation even mid-pulse */
-  boardEl.classList.add('pulse');
-  pulseTimer = setTimeout(function () { boardEl.classList.remove('pulse'); }, 950);
+/* ---------------- short circuits: bare-loop zap + wire return (Milestone-2 behavior) ---------- */
+/* Walks wires and closed switches/buttons from the battery's + pole, tracking which edge
+   reached each terminal. If the - pole is reachable without passing a load, it's a short;
+   the path back to + tells us exactly which wires and parts are involved. */
+function findShort() {
+  var bat = null;
+  for (var i = 0; i < parts.length; i++) { if (parts[i].type === 'battery') { bat = parts[i]; break; } }
+  if (!bat) return null;
+  var adj = {};
+  function edge(a, b, w) {
+    if (!adj[a]) adj[a] = [];
+    adj[a].push({ from: a, to: b, w: w });
+    if (!adj[b]) adj[b] = [];
+    adj[b].push({ from: b, to: a, w: w });
+  }
+  wires.forEach(function (w) { edge(termKey(w.a.p, w.a.n), termKey(w.b.p, w.b.n), w); });
+  parts.forEach(function (s) {
+    if (s.type === 'switch' && s.closed) edge(termKey(s.id, 0), termKey(s.id, 1), null);
+    if (s.type === 'button' && s.pressed) edge(termKey(s.id, 0), termKey(s.id, 1), null);
+  });
+  var start = termKey(bat.id, 0), goal = termKey(bat.id, 1);
+  var prev = {}, seen = {};
+  var stack = [start]; seen[start] = true;
+  while (stack.length) {
+    var k = stack.pop();
+    (adj[k] || []).forEach(function (e2) {
+      if (!seen[e2.to]) { seen[e2.to] = true; prev[e2.to] = e2; stack.push(e2.to); }
+    });
+  }
+  if (!prev[goal]) return null; /* no bare loop from + to - */
+  var outWires = [], pathPartIds = {};
+  var node = goal;
+  while (node !== start) {
+    var pe = prev[node];
+    if (!pe) break;
+    if (pe.w) outWires.push(pe.w);
+    var pid = +node.split(':')[0]; pathPartIds[pid] = true; /* pid:n -> part id */
+    node = pe.from;
+  }
+  pathPartIds[bat.id] = true;
+  return { wires: outWires, partIds: Object.keys(pathPartIds).map(Number) };
+}
+
+function zapShort(info) {
+  info.wires.forEach(function (w) { w._s = true; }); /* flagged for the red wire animation */
+  drawWires();
+  info.partIds.forEach(function (pid) {
+    var p = partById(pid); if (!p || !p.el) return;
+    p.el.classList.remove('short-pulse');
+    void p.el.offsetWidth; /* restarts the animation even mid-pulse */
+    p.el.classList.add('short-pulse');
+  });
+  buzz(); /* playful zap stand-in until a dedicated zap sound lands */
+  if (shortRemovalTimer) clearTimeout(shortRemovalTimer);
+  shortRemovalTimer = setTimeout(function () {
+    shortRemovalTimer = null;
+    /* The most recently placed offending wire pops back into the tray after 800ms */
+    var victim = null, vi = -1;
+    info.wires.forEach(function (w) { var i = wires.indexOf(w); if (i > vi) { vi = i; victim = w; } });
+    if (!victim || vi < 0) { drawWires(); return; } /* already gone: e.g. restart fired first */
+    wires.splice(vi, 1);
+    if (inv.wire !== Infinity) inv.wire += 1;
+    updateBadge('wire');
+    wires.forEach(function (w) { w._s = false; });
+    drawWires();
+    evaluate('neutral');
+    save();
+  }, 800);
 }
 
 /* ---------------- circuit solver ---------------- */
@@ -139,14 +200,18 @@ function computeLit() {
   return out;
 }
 
-/* kind: 'constructive' gives feedback when the circuit isn't closed; anything else is silent */
+/* kind: 'constructive' checks for short circuits; anything else is silent.
+   Constructive-but-incomplete placements no longer flash red - only a bare loop does. */
 function evaluate(kind) {
   var lit = computeLit();
   parts.forEach(function (p) { if (p.type === 'bulb') p.el.classList.toggle('lit', lit.indexOf(p.id) !== -1); });
   var closed = lit.length > 0;
   if (!closedBefore && closed) chime();
   closedBefore = closed;
-  if (kind === 'constructive' && !closed) { pulseBoard(); buzz(); }
+  if (kind === 'constructive') {
+    var short = findShort();
+    if (short) zapShort(short);
+  }
 }
 
 /* lights + state without feedback sounds (used at load / restart) */
@@ -199,7 +264,7 @@ function drawWires() {
     if (!A || !B) return;
     var line = document.createElementNS(NS, 'path');
     line.setAttribute('d', 'M ' + A.x + ' ' + A.y + ' L ' + B.x + ' ' + B.y);
-    line.setAttribute('class', 'wire-line');
+    line.setAttribute('class', w._s ? 'wire-line short-wire' : 'wire-line');
     layerWires.appendChild(line);
   });
 }
@@ -717,7 +782,7 @@ function load() {
   }
   wires = Array.isArray(s.wires) ? s.wires.filter(function (w) {
     return w && w.a && w.b && partById(w.a.p) && partById(w.b.p);
-  }) : [];
+  }).map(function (w) { return { a: w.a, b: w.b }; }) : [];
   drawWires();
   Object.keys(TOTAL_INV).forEach(function (k) { updateBadge(k); });
   return true;
@@ -725,6 +790,7 @@ function load() {
 
 /* ---------------- restart ---------------- */
 function restart() {
+  if (shortRemovalTimer) { clearTimeout(shortRemovalTimer); shortRemovalTimer = null; }
   parts.slice().forEach(function (p) { destroyPart(p); });
   wires = [];
   clearSelection();

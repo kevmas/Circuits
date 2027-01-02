@@ -1,5 +1,13 @@
 # Circuits — Changelog
 
+## 2027-01-01 — Short-circuit zap (Milestone-2 behavior)
+
+- `evaluate()` now runs a short-circuit detector: it walks wires and closed switches/buttons from the battery's + pole, tracking which edge reached each terminal. If the − pole is reachable without passing a load, it's a bare-loop short, and the path back identifies exactly which wires and parts are involved.
+- The old board-wide soft red pulse is gone. Constructive-but-incomplete placements (no bulb lit, no short) are now silent — only real shorts trigger feedback, matching GAME_DESIGN.md.
+- On a short: `shortpulse` CSS animation fires on the involved parts only (red glow ring), offending wire lines flash red (`wirezap` keyframe + `.wire-line.short-wire`), and a buzz plays.
+- After 800 ms the most recently placed offending wire pops back into the tray automatically (count refunded if wires are ever limited). Removing any one edge of a bare loop breaks the loop, so it self-heals.
+- `sw.js` cache bumped circuits-v7 → v8. Committed locally; not pushed.
+
 ## 2027-01-01 — Button switch, unlimited wires, two-row tray
 
 **New part type:** Button switch (circular orange cap, press-and-hold behavior). The button is active only while the user's finger is actively pressing it; releasing turns it off. Visual: darkens when pressed, brightens on release.

@@ -78,7 +78,14 @@
     50%  { box-shadow: inset 0 3px 6px rgba(0,0,0,.12), 0 0 0 8px rgba(224,120,109,.35); }
     100% { box-shadow: inset 0 3px 6px rgba(0,0,0,.12), 0 0 0 0 rgba(224,120,109,0); }
   }
-  #board.pulse .socket { animation: softpulse .9s ease-in-out; }
+
+  /* Short-circuit zap: a bright red glow ring on just the offending parts,
+     distinct from the old soft board-wide pulse. Dots of involved wires share it. */
+  @keyframes shortpulse {
+    0%, 100% { filter: none; }
+    35%, 65% { filter: drop-shadow(0 0 14px rgba(214,70,60,.9)) drop-shadow(0 0 4px rgba(214,70,60,.7)); }
+  }
+  .part.short-pulse, .dot.short-pulse { animation: shortpulse .8s ease-in-out; }
 
   #restart {
     position:absolute; top:10px; right:12px; width:48px; height:48px; border-radius:50%;
@@ -133,8 +140,12 @@
   .term-sym.plus { color: var(--plus-tint); font-size:24px; }
   .term-sym.minus { color:#fff; background:#3a3f4b; border-radius:50%; font-size:19px; }
 
-  /* Soft red pulse also reaches the connection points, not just sockets */
-  #board.pulse .dot, #board.pulse .part { animation: softpulse .9s ease-in-out; }
+  /* Offending wires flash red along with their parts */
+  @keyframes wirezap {
+    0%, 100% { stroke: #8b93a0; }
+    35%, 65% { stroke: #d24c40; opacity: .85; }
+  }
+  .wire-line.short-wire { stroke: #d24c40; animation: wirezap .8s ease-in-out; }
 
   /* Switch: base + lever. Tapping flips it open/closed (visual state only). */
   .part.switch { width:90px; height:44px; }
