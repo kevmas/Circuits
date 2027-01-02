@@ -21,6 +21,7 @@ The player drags parts from an inventory tray (side/top of screen) onto connecti
 
 ## Inventory and manipulation mechanics (agreed)
 
+- **Sandbox mode exception:** When sandbox is ON (default), all component types are always available at unlimited count; badges are hidden entirely. This overrides inventory scarcity for experimentation only — puzzle/ladder design intent remains unchanged.
 - Inventory is finite: each part shows a count badge (×2, ×5…) — numbers up to 20 are readable. Limited wire counts are deliberately part of later puzzle design.
 - Wire: select from inventory, drag node-to-node to connect. To remove, drag either end off its node — the wire snaps back to the inventory. Tapping or dragging along a wire's length does nothing. No loose wires sit in the work area; wires exist only as connections.
 - Wire relocation (agreed 2026-12-31): grabbing an installed wire's end and dragging it onto another node moves that end, leaving the opposite end anchored where it was. Dropped in empty space instead, the wire still pulls back to inventory as before.

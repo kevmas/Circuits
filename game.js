@@ -13,11 +13,13 @@ var PART_GEOM = {
 var SNAP_R = 46;      /* how close the finger must get to a terminal before a wire anchors (px) */
 var TAP_MOVE = 12;    /* finger travel (px) that separates a tap from a drag */
 var BUTTON_DRAG_THRESHOLD = 12; /* finger travel (px) on a button that turns a press into a drag */
-var SAVE_KEY = 'circuits-m1-v1';
+var SAVE_KEY = 'circuits-m1-v2'; /* bumped from v1 for sandbox mode */
+var MODE_KEY = 'circuits-mode-v1'; /* persistent sandbox flag */
 var NS = 'http://www.w3.org/2000/svg';
 
 /* ---------------- state ---------------- */
-var inv = Object.assign({}, TOTAL_INV);
+var sandbox = true; /* default ON per owner instruction (may change in future) */
+var inv = Object.assign({}, TOTAL_INV); /* will be set by effectiveTotals() */
 var parts = [];       /* {id,type,x,y,closed,pressed,el,dotEls,symEls} */
 var wires = [];       /* {a:{p,n}, b:{p,n}} - p is a part id, n is terminal index */
 var chips = {};
@@ -567,6 +569,14 @@ function buildTray() {
 }
 function updateBadge(type) {
   var b = chips[type].querySelector('.badge');
+  
+  /* In sandbox mode, hide badges entirely */
+  if (sandbox) {
+    b.style.display = 'none';
+    chips[type].classList.remove('empty');
+    return;
+  }
+  
   /* Wire shows infinity symbol when unlimited */
   if (type === 'wire' && inv.wire === Infinity) {
     b.textContent = '\u221E'; /* ∞ */
@@ -575,6 +585,25 @@ function updateBadge(type) {
   }
   chips[type].classList.toggle('empty', inv[type] < 1);
   if (inv[type] < 1 && selectedType === type) clearSelection(); /* nothing left to place */
+}
+
+function effectiveTotals() {
+  /* Sandbox ON → all types Infinity; sandbox OFF → current TOTAL_INV defaults */
+  if (sandbox) {
+    return Object.keys(TOTAL_INV).reduce(function(acc, k) {
+      acc[k] = Infinity;
+      return acc;
+    }, {});
+  }
+  return Object.assign({}, TOTAL_INV); /* puzzle mode: use ladder limits */
+}
+
+function resetInventory() {
+  var totals = effectiveTotals();
+  Object.keys(totals).forEach(function (k) {
+    inv[k] = totals[k];
+    updateBadge(k);
+  });
 }
 function ghostMarkup(type) {
   if (type === 'battery') return '<div class="battery-body"></div>';
@@ -749,7 +778,8 @@ function onUp(e) {
 function save() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      v: 1,
+      v: 2,
+      sandbox: sandbox,
       inv: inv,
       nextPid: pidSeq,
       parts: parts.map(function (p) { return { type: p.type, x: p.x, y: p.y, closed: p.closed, id: p.id }; }),
@@ -760,7 +790,12 @@ function save() {
 function load() {
   var s = null;
   try { var raw = localStorage.getItem(SAVE_KEY); if (raw) s = JSON.parse(raw); } catch (err) { s = null; }
-  if (!s || s.v !== 1 || !Array.isArray(s.parts)) return false;
+  if (!s || s.v !== 2 || !Array.isArray(s.parts)) return false;
+  
+  /* Load sandbox flag from save if present */
+  if (typeof s.sandbox === 'boolean') {
+    sandbox = s.sandbox;
+  }
   var maxId = 0;
   s.parts.forEach(function (pd) {
     if (!PART_GEOM[pd.type]) return;
@@ -770,13 +805,19 @@ function load() {
   });
   pidSeq = Math.max(pidSeq, maxId + 1);
   if (s.inv && typeof s.inv === 'object') {
-    Object.keys(TOTAL_INV).forEach(function (k) {
+    var totals = effectiveTotals();
+    Object.keys(totals).forEach(function (k) {
       var v = s.inv[k];
       /* Wire can be Infinity or a finite number */
       if (k === 'wire') {
-        inv.wire = (typeof v === 'number' && v >= 0) ? v : TOTAL_INV.wire;
+        inv.wire = (typeof v === 'number' && v >= 0) ? v : totals.wire;
       } else {
-        inv[k] = (typeof v === 'number' && v >= 0 && v <= TOTAL_INV[k]) ? v : TOTAL_INV[k];
+        /* In sandbox, grant unlimited; in puzzle mode, clamp to ladder limits */
+        if (sandbox) {
+          inv[k] = Infinity;
+        } else {
+          inv[k] = (typeof v === 'number' && v >= 0 && v <= totals[k]) ? v : totals[k];
+        }
       }
     });
   }
@@ -795,15 +836,59 @@ function restart() {
   wires = [];
   clearSelection();
   releaseButton(); /* ensure any held button is released on restart */
-  Object.keys(TOTAL_INV).forEach(function (k) { inv[k] = TOTAL_INV[k]; updateBadge(k); });
+  resetInventory(); /* refill based on current mode */
   drawWires();
   refreshLights();
   save();
 }
 
+/* ---------------- mode toggle ---------------- */
+function toggleMode() {
+  /* Save current board into outgoing slot before switching */
+  save();
+  
+  sandbox = !sandbox;
+  localStorage.setItem(MODE_KEY, JSON.stringify({ sandbox: sandbox }));
+  
+  /* Load incoming slot (blank for now; puzzle mode will use ladder progress) */
+  parts.slice().forEach(function (p) { destroyPart(p); });
+  wires = [];
+  clearSelection();
+  releaseButton();
+  resetInventory();
+  drawWires();
+  refreshLights();
+  
+  /* Update toggle button appearance */
+  var modeBtn = el('mode-toggle');
+  if (modeBtn) {
+    modeBtn.textContent = sandbox ? '\u267E' : '\u2191'; /* ∞ for sandbox, ↑ for puzzle/ladder */
+  }
+  
+  save();
+}
+
 /* ---------------- init ---------------- */
 function init() {
+  /* Load persistent sandbox flag (default ON per owner instruction) */
+  try {
+    var modeRaw = localStorage.getItem(MODE_KEY);
+    if (modeRaw) {
+      var modeData = JSON.parse(modeRaw);
+      if (typeof modeData.sandbox === 'boolean') {
+        sandbox = modeData.sandbox;
+      }
+    }
+  } catch (err) {}
+  
   boardEl = el('board'); trayEl = el('tray'); restartBtn = el('restart');
+  var modeToggle = document.createElement('button');
+  modeToggle.id = 'mode-toggle';
+  modeToggle.type = 'button';
+  modeToggle.setAttribute('aria-label', 'Toggle sandbox/puzzle mode');
+  modeToggle.textContent = sandbox ? '\u267E' : '\u2191'; /* ∞ for sandbox, ↑ for puzzle/ladder */
+  document.body.appendChild(modeToggle);
+  modeToggle.addEventListener('click', toggleMode);
   var wiresSvg = el('wires');
   layerWires = document.createElementNS(NS, 'g');
   layerGhost = document.createElementNS(NS, 'g');
@@ -812,7 +897,10 @@ function init() {
 
   buildTray();
   var ok = load();
-  if (!ok) save(); /* fresh start: persist initial state */
+  if (!ok) {
+    resetInventory(); /* ensure inventory matches current mode on first launch */
+    save(); /* fresh start: persist initial state */
+  }
   refreshLights();
 
   boardEl.addEventListener('pointerdown', onBoardDown);

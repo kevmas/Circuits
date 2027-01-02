@@ -1,5 +1,15 @@
 # Circuits — Changelog
 
+## 2027-01-01 — Sandbox mode implementation
+
+- **New persistent sandbox flag:** Default ON per owner instruction. Stored in localStorage under `MODE_KEY`. Toggle button added top-left of board (symbol-only: ∞ for sandbox, ↑ for puzzle/ladder).
+- **Effective totals helper:** `effectiveTotals()` returns Infinity for all types when sandbox is ON; uses TOTAL_INV defaults otherwise. All inventory init/reset paths now use this instead of raw TOTAL_INV.
+- **Save/load updated:** Save file bumped from v1→v2, includes `sandbox` boolean. Load respects saved mode and grants unlimited parts in sandbox mode regardless of old finite counts.
+- **Badges hidden in sandbox:** `updateBadge()` hides badge display entirely when sandbox is ON (owner decision). Empty-chip class never fires; selected-type clearing remains as-is (harmless dead path).
+- **Mode toggle behavior:** Switching modes saves current board into outgoing slot, loads incoming slot (blank for now; puzzle mode will use ladder progress once shipped). Inventory refills based on new mode.
+- **Restart respects mode:** Restart now calls `resetInventory()` which uses effective totals — sandbox refills everything to Infinity; puzzle returns to level limits.
+- **Cache bumped v8→v9.** Committed locally; not pushed.
+
 ## 2027-01-01 — Short-circuit zap (Milestone-2 behavior)
 
 - `evaluate()` now runs a short-circuit detector: it walks wires and closed switches/buttons from the battery's + pole, tracking which edge reached each terminal. If the − pole is reachable without passing a load, it's a bare-loop short, and the path back identifies exactly which wires and parts are involved.

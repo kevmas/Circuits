@@ -1,8 +1,15 @@
 # Circuits — Session Handoff
 
-Date: 2027-01-01. Working build: Button switch, unlimited wires, two-row tray layout plus short-circuit zap on branch `main`, committed locally (nothing pushed).
+Date: 2027-01-01. Working build: Sandbox mode implemented (persistent flag, effective totals, badge hiding, mode toggle) on top of button switch + short-circuit zap; cache bumped to v9; committed locally (nothing pushed).
 
-## Latest session — Short-circuit zap (Milestone-2 behavior)
+## Latest session — Sandbox mode implementation
+
+- **game.js:** Added persistent `sandbox` flag (localStorage key `MODE_KEY`, default ON per owner instruction). New `effectiveTotals()` helper returns Infinity for all types when sandbox is ON; uses TOTAL_INV defaults otherwise. All inventory init/reset paths now use this instead of raw TOTAL_INV. Save/load bumped from v1→v2 and includes `sandbox` boolean; load respects saved mode and grants unlimited parts in sandbox regardless of old finite counts. `updateBadge()` hides badge display entirely when sandbox is ON (owner decision). Restart calls `resetInventory()` which uses effective totals — sandbox refills everything to Infinity; puzzle returns to level limits. Mode toggle button added top-left of board (symbol-only: ∞ for sandbox, ↑ for puzzle/ladder); switching modes saves outgoing board into slot, loads incoming slot (blank for now; puzzle mode will use ladder progress once shipped).
+- **index.html:** Added `#mode-toggle` CSS (top-left position matching restart button style).
+- **sw.js:** Cache bumped circuits-v8 → v9.
+- Verification: static review only (no stale references; balanced delimiters; no browser run — see PROJECT.md "Verification status"). Untested on a phone: toggle button legibility, badge hiding behavior in sandbox mode, save/load round-trip with mode switching, restart refill behavior per mode.
+
+## Previous session — Short-circuit zap (Milestone-2 behavior)
 
 - `game.js`: new `findShort()` walks wires/closed switches/buttons from the battery + pole with predecessor tracking; reaching − without a load yields the exact offending wires and parts. `evaluate('constructive')` now only reacts to shorts (`zapShort`): `shortpulse` glow on involved parts, red `wirezap` flash on offending wire lines, buzz, then auto-removal of the most recently placed offending wire after 800 ms (count refunded if limited). Board-wide pulse removed entirely; incomplete constructive placements are silent. `load()` strips transient `_s` flags off wires; `restart()` clears the removal timer.
 - `index.html`: added `shortpulse` keyframe + `.part.short-pulse, .dot.short-pulse`; added `wirezap` + `.wire-line.short-wire`. Old `#board.pulse` rules deleted (softpulse keyframe kept, now unreferenced).
